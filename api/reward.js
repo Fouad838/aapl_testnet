@@ -1,5 +1,4 @@
 const PiNetwork = require("pi-backend").default;
-const Stellar = require("stellar-sdk");
 
 const clean = (v) => (v || "").replace(/[^\x20-\x7E]/g, "").trim();
 
@@ -15,20 +14,14 @@ module.exports = async function (req, res) {
   if (!seed) return res.status(500).json({ e: "missing_PI_WALLET_SEED" });
 
   const trace = [];
-  let walletPub = null;
-  try {
-    walletPub = Stellar.Keypair.fromSecret(seed).publicKey();
-    trace.push("seed_ok");
-  } catch (e) {
-    return res.status(500).json({ e: "bad_seed: " + e.message, trace: trace });
-  }
+  const info = { seedLen: seed.length, seedHead: seed.slice(0, 1) };
 
   let pi;
   try {
     pi = new PiNetwork(apiKey, seed);
     trace.push("ctor_ok");
   } catch (e) {
-    return res.status(500).json({ e: "ctor: " + e.message, trace: trace });
+    return res.status(500).json({ e: "ctor: " + e.message, trace: trace, info: info });
   }
 
   let paymentId;
@@ -44,9 +37,9 @@ module.exports = async function (req, res) {
     return res.status(500).json({
       e: "create: " + (e.message || e),
       trace: trace,
-      wallet: walletPub,
-      apiStatus: e.response && e.response.status,
-      apiData: e.response && e.response.data
+      info: info,
+      status: e.response && e.response.status,
+      data: e.response && e.response.data
     });
   }
 
@@ -62,11 +55,13 @@ module.exports = async function (req, res) {
     return res.status(500).json({
       e: "submit: " + (e.message || e),
       trace: trace,
-      wallet: walletPub,
+      info: info,
+      paymentId: paymentId,
       from: pay && pay.from_address,
       to: pay && pay.to_address,
       network: pay && pay.network,
-      paymentId: paymentId
+      status: e.response && e.response.status,
+      data: e.response && e.response.data
     });
   }
 
@@ -79,18 +74,8 @@ module.exports = async function (req, res) {
       e: "complete: " + (e.message || e),
       trace: trace,
       txid: txid,
-      apiStatus: e.response && e.response.status,
-      apiData: e.response && e.response.data
+      status: e.response && e.response.status,
+      data: e.response && e.response.data
     });
   }
 };
-
-{
-  "name": "aapl-testnet",
-  "private": true,
-  "version": "1.0.0",
-  "dependencies": {
-    "pi-backend": "^0.1.3",
-    "stellar-sdk": "^10.4.1"
-  }
-}
